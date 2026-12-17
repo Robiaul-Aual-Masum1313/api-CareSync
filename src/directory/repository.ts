@@ -9,7 +9,7 @@ export type Specialist = (typeof samples)[number] & {
 };
 
 const fields = {
-  _id: 0, name: 1, specialty: 1, city: 1, clinic: 1, rating: 1, fee: 1,
+  _id: 1, name: 1, specialty: 1, city: 1, clinic: 1, rating: 1, fee: 1,
 };
 
 function directory(specialists: typeof samples, demo: boolean) {
@@ -36,3 +36,4 @@ export async function loadDirectory(db: Db) {
   const examples = await find(true);
   return examples.length ? directory(examples, true) : preview();
 }
+

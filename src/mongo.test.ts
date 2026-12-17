@@ -40,5 +40,9 @@ test("isolated MongoDB directory lifecycle", { skip: !uri }, async t => {
   ]);
   const result = await home();
   assert.equal(result.demo, false);
-  assert.deepEqual(result.specialists, [samples[2]]);
+  assert.equal(result.specialists.length, 1);
+  const { _id, ...fields } = result.specialists[0];
+  assert.match(_id, /^[a-f0-9]{24}$/);
+  assert.deepEqual(fields, samples[2]);
 });
+
