@@ -15,8 +15,8 @@ async function openDatabase(): Promise<Db> {
     const client = new MongoClient(uri, {
       maxPoolSize: 5,
       maxIdleTimeMS: 60000,
-      serverSelectionTimeoutMS: 5000,
-      timeoutMS: 8000,
+      serverSelectionTimeoutMS: 10000,
+      connectTimeoutMS: 8000,
     });
     pending = client.connect().catch(async error => {
       pending = undefined;
