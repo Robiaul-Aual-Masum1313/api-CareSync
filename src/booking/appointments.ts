@@ -33,7 +33,7 @@ appointments.get("/", async (_req, res) => {
   const collection = await records(await database());
   const items = await collection.find({ patientId: new ObjectId(res.locals.user.id) },
     { projection: { doctorId: 1, doctorName: 1, specialty: 1, clinic: 1, city: 1, start: 1, end: 1,
-      mode: 1, fee: 1, status: 1, paymentStatus: 1, demo: 1, symptoms: 1, prescription: 1, consultationNotes: 1 } }).sort({ start: -1 }).toArray();
+      mode: 1, fee: 1, status: 1, paymentStatus: 1, demo: 1, symptoms: 1, prescription: 1, consultationNotes: 1, rating: 1 } }).sort({ start: -1 }).toArray();
   res.json({ items });
 });
 
@@ -87,3 +87,22 @@ appointments.patch("/:id/cancel", async (req, res) => {
 });
 
 
+
+appointments.patch("/:id/rating", async (req, res) => {
+  const rating = req.body?.rating;
+  if (!ObjectId.isValid(req.params.id) || !Number.isInteger(rating) || rating < 1 || rating > 5) {
+    return res.status(400).json({ error: "Choose a rating from 1 to 5." });
+  }
+  const db = await database();
+  const visit = await db.collection("appointments").findOneAndUpdate({
+    _id: new ObjectId(req.params.id), patientId: new ObjectId(res.locals.user.id),
+    status: "Completed", rating: { $exists: false },
+  }, { $set: { rating } });
+  if (!visit) return res.status(409).json({ error: "This appointment cannot be rated." });
+  const [summary] = await db.collection("appointments").aggregate([
+    { $match: { doctorId: visit.doctorId, status: "Completed" } },
+    { $group: { _id: null, average: { $avg: "$rating" } } },
+  ]).toArray();
+  await db.collection("specialists").updateOne({ _id: visit.doctorId }, { $set: { rating: Math.round(summary.average * 10) / 10 } });
+  res.json({ rating });
+});

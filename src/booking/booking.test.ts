@@ -19,3 +19,21 @@ test("booking input excludes client-provided identity, fees and payment status",
     assert.equal(bookingInput({ ...request, ...bad }), null);
   }
 });
+
+import { parseSlot } from "../operator/slots.js";
+import { visitChange } from "../operator/visits.js";
+
+test("operator slots validate Dhaka calendar times and reject invalid dates", () => {
+  const input = { date: "2030-02-28", from: "09:00", to: "09:30", mode: "online", fee: 500 };
+  const now = new Date("2030-02-27");
+  assert.equal(parseSlot(input, now)?.start.toISOString(), "2030-02-28T03:00:00.000Z");
+  for (const bad of [{ date: "2030-02-29" }, { to: "08:30" }, { fee: -10 }, { mode: "invalid" }]) {
+    assert.equal(parseSlot({ ...input, ...bad }, now), null);
+  }
+});
+
+test("only in-progress consultations can issue notes", () => {
+  assert.equal(visitChange({ action: "complete", prescription: "", consultationNotes: " " }), null);
+  assert.deepEqual(visitChange({ action: "complete", prescription: "", consultationNotes: "Demo" })?.allowed, ["In-Progress"]);
+  assert.equal(visitChange({ action: "start" })?.fields.status, "In-Progress");
+});
