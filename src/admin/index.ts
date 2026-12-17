@@ -1,3 +1,4 @@
+import { ObjectId } from "mongodb";
 import { Router } from "express";
 import { database } from "../db/client.js";
 import { actions } from "./actions.js";
@@ -55,7 +56,13 @@ admin.get("/:view", async (req, res) => {
   const filter: Record<string, unknown> = view === "doctors" ? { operatorId: { $exists: true } } : {};
   if (q) {
     const pattern = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i");
-    filter.$or = fields.split(" ").map(name => ({ [name]: pattern }));
+    const matches: Record<string, unknown>[] = fields.split(" ").map(name => ({ [name]: pattern }));
+    if (ObjectId.isValid(q)) {
+      for (const field of ["_id", "patientId", "appointmentId"]) {
+        if (field === "_id" || fields.split(" ").includes(field)) matches.push({ [field]: new ObjectId(q) });
+      }
+    }
+    filter.$or = matches;
   }
   const items = (await database()).collection(collection);
   const projection = Object.fromEntries(fields.split(" ").map(name => [name, 1]));

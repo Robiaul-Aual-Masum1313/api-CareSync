@@ -45,7 +45,7 @@ categories.post("/", async (req, res) => {
     const result = await db.collection<{ _id: string; names: string[] }>("settings")
       .updateOne({ _id: "departments", names }, { $set: { names: updated.sort() } }, { session });
     if (!result.matchedCount) return false;
-    if (action === "rename") await specialists.updateMany({ specialty: old }, { $set: { specialty: next } }, { session });
+    if (action === "rename") await specialists.updateMany({ specialty: old }, { $set: { specialty: next, updatedAt: new Date() } }, { session });
     return true;
   }));
   if (!changed) return res.status(409).json({ error: "Department in use or list changed. Refresh and retry." });
