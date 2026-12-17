@@ -23,6 +23,7 @@ test("health, homepage directory ordering and missing routes", async (t) => {
     assert.ok(departments.includes(doctor.specialty));
     if (index) assert.ok(doctor.rating <= specialists[index - 1].rating);
   }
+  assert.equal((await fetch(url + "/api/profile/avatar", { method: "POST" })).status, 401);
   const ready = await fetch(url + "/api/ready");
   assert.equal(ready.status, 503);
   assert.equal((await ready.json()).database, "unconfigured");
@@ -50,3 +51,31 @@ test("protected routes reject missing bearer credentials before accessing MongoD
     assert.equal((await fetch(url + "/api/" + path)).status, 401, path);
   }
 });
+import { prepareAvatar, uploadAvatar } from "./avatar.js";
+import sharp from "sharp";
+
+test("avatar validation checks the actual image and strips metadata", async () => {
+  const input = await sharp({ create: { width: 900, height: 600, channels: 3, background: "teal" } })
+    .withMetadata().png().toBuffer();
+  await assert.rejects(prepareAvatar(input, "image/jpeg"));
+  await assert.rejects(prepareAvatar(Buffer.from("invalid"), "image/png"));
+  const output = await prepareAvatar(input, "image/png");
+  const info = await sharp(output).metadata();
+  assert.deepEqual([info.format, info.width, info.height, info.exif], ["webp", 512, 512, undefined]);
+});
+
+test("only the public ImgBB image URL is returned", async () => {
+  const bytes = Buffer.from("test");
+  const url = "https://i.ibb.co/example/avatar.webp";
+  const result = await uploadAvatar(bytes, "test-key", async (_, init) => {
+    assert.ok(init?.body instanceof FormData);
+    assert.equal(init.body.get("key"), "test-key");
+    const photo = init.body.get("image");
+    assert.ok(photo instanceof Blob && photo.type === "image/webp");
+    return Response.json({ success: true, data: { url, delete_url: "private" } });
+  });
+  assert.equal(result, url);
+  await assert.rejects(uploadAvatar(bytes, "test-key", async () =>
+    Response.json({ success: true, data: { url: "https://other.example/photo" } })));
+});
+

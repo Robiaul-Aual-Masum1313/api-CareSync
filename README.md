@@ -42,3 +42,7 @@ For Google OAuth, set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET on the backend a
 Patients and operators can register with email and password. A new Google account starts as a patient. To seed the reserved assignment administrator, provide ADMIN_PASSWORD in the local environment and run `npm run seed:admin`. The seed leaves existing accounts unchanged.
 
 Use the Better Auth session to request a short-lived JWT at /api/auth/token. Send it as a Bearer token to protected endpoints. The API verifies the signature with Better Auth, checks the session is still active, and reads the current role from MongoDB.
+
+## Profile photos
+
+Set IMGBB_API_KEY only in the backend environment. POST /api/profile/avatar accepts a raw JPEG, PNG or WebP body with a Bearer token, up to 3 MiB and 25 megapixels. The API strips metadata and uploads a WebP to ImgBB. Photos are accessible by URL. Better Auth stores the URL in user.image. Replacing an avatar does not delete the old hosted file.
