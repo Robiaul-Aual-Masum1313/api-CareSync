@@ -47,7 +47,7 @@ test("protected routes reject missing bearer credentials before accessing MongoD
   const address = server.address();
   assert.ok(address && typeof address !== "string");
   const url = "http://127.0.0.1:" + address.port;
-  for (const path of ["patient", "appointments", "slots", "admin/users", "dashboard/patient", "dashboard/operator", "dashboard/admin"]) {
+  for (const path of ["patient", "appointments", "slots", "admin/users", "admin/overview", "admin/doctors", "admin/departments", "admin/payments", "admin/appointments", "dashboard/patient", "dashboard/operator", "dashboard/admin"]) {
     assert.equal((await fetch(url + "/api/" + path)).status, 401, path);
   }
 });
@@ -114,4 +114,14 @@ test("patient updates normalize contact fields and exclude identity and roles", 
   for (const invalid of [{ name: " " }, { phone: "text" }, { bio: "x".repeat(501) }]) {
     assert.equal(profileFields({ ...fields, ...invalid }), null);
   }
+});
+
+
+import { accountChange } from "./admin/actions.js";
+
+test("admin account actions accept only supported roles and boolean suspension", () => {
+  assert.deepEqual(accountChange({ role: "operator", email: "unused" }), { role: "operator" });
+  assert.deepEqual(accountChange({ suspended: false }), { suspended: false });
+  assert.equal(accountChange({ suspended: "yes" }), null);
+  assert.equal(accountChange({ role: "owner" }), null);
 });

@@ -1,3 +1,4 @@
+import { ObjectId } from "mongodb";
 import { betterAuth } from "better-auth";
 import { mongodbAdapter } from "better-auth/adapters/mongodb";
 import { APIError, createAuthMiddleware } from "better-auth/api";
@@ -45,7 +46,10 @@ export async function createAuth(seedAdmin = false) {
         throw new APIError("BAD_REQUEST", { message: "Include uppercase and lowercase letters." });
       }
     }) },
-    databaseHooks: { user: { create: { before: async (user, ctx) => {
+    databaseHooks: { session: { create: { before: async session => {
+      const suspended = await db.collection("user").findOne({ _id: new ObjectId(session.userId), suspended: true }, { projection: { _id: 1 } });
+      if (suspended) throw new APIError("FORBIDDEN", { message: "This account is suspended." });
+    } } }, user: { create: { before: async (user, ctx) => {
       const admin = user.email.toLowerCase() === adminEmail;
       if (admin && !seedAdmin) throw new APIError("BAD_REQUEST", { message: "Email unavailable." });
       const operator = ctx?.path === "/sign-up/email" && ctx.body?.role === "operator";
@@ -65,3 +69,4 @@ export function getAuth() {
     throw error;
   });
 }
+
