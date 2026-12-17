@@ -6,6 +6,8 @@ import { support } from "./support.js";
 import { profiles } from "./booking/profile.js";
 import { appointments } from "./booking/appointments.js";
 import { patient } from "./patient.js";
+import { slots } from "./operator/slots.js";
+import { operator } from "./operator/profile.js";
 import cors from "cors";
 import express from "express";
 import { configured, database } from "./db/client.js";
@@ -25,7 +27,8 @@ app.use("/api/support", support);
 app.use("/api/patient", requireUser("patient"), patient);
 app.use("/api/admin", requireUser("admin"));
 app.use("/api/appointments", requireUser("patient"), appointments);
-app.use("/api/slots", requireUser("operator", "admin"));
+app.use("/api/slots", requireUser("operator"), slots);
+app.use("/api/operator", requireUser("operator"), operator);
 for (const role of ["admin", "operator", "patient"] as const) {
   app.get("/api/dashboard/" + role, requireUser(role), (_req, res) => {
     res.set("Cache-Control", "no-store").json({ user: res.locals.user });
@@ -53,6 +56,7 @@ app.use((_req, res) => {
 app.use(handleError);
 
 export default app;
+
 
 
 

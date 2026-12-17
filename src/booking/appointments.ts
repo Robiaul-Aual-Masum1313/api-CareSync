@@ -50,13 +50,25 @@ appointments.post("/", async (req, res) => {
   if (!slot || slot.start <= new Date()) return conflict();
   try {
     // The unique occupied-slot index arbitrates concurrent requests after the availability check.
-    const { insertedId } = await collection.insertOne({
+    const record = {
       ...slot, doctorId: doctor._id, doctorName: doctor.name, specialty: doctor.specialty,
       clinic: doctor.clinic, city: doctor.city, demo: Boolean(doctor.demo),
       patientId: new ObjectId(res.locals.user.id), symptoms: input.symptoms,
       status: "Pending", paymentStatus: "Unpaid", occupied: true, createdAt: new Date(),
-    });
-    return res.status(201).json({ id: insertedId, status: "Pending", paymentStatus: "Unpaid" });
+    };
+    const inserted = doctor.demo ? await collection.insertOne(record) :
+      await db.client.withSession(session => session.withTransaction(async () => {
+        const locked = await db.collection("specialists").updateOne(
+          { _id: doctor._id, active: true, verified: true },
+          { $inc: { scheduleVersion: 1 } }, { session },
+        );
+        if (!locked.matchedCount) return null;
+        const available = await db.collection("slots").findOne({ doctorId: doctor._id, active: true, ...slot }, { session });
+        if (!available) return null;
+        return collection.insertOne(record, { session });
+      }));
+    if (!inserted) return conflict();
+    return res.status(201).json({ id: inserted.insertedId, status: "Pending", paymentStatus: "Unpaid" });
   } catch (error) {
     if (error instanceof MongoServerError && error.code === 11000) return conflict();
     throw error;
@@ -73,4 +85,5 @@ appointments.patch("/:id/cancel", async (req, res) => {
   if (!result.modifiedCount) return res.status(409).json({ error: "This appointment cannot be cancelled." });
   return res.json({ status: "Cancelled" });
 });
+
 
