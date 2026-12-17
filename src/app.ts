@@ -1,6 +1,7 @@
 import { auth } from "./auth/routes.js";
 import { requireUser } from "./auth/session.js";
 import { avatars } from "./avatar.js";
+import { search } from "./directory/search.js";
 import cors from "cors";
 import express from "express";
 import { configured, database } from "./db/client.js";
@@ -14,6 +15,7 @@ app.all("/api/auth/*path", auth);
 app.use("/api/profile/avatar", avatars);
 app.use(express.json());
 app.use("/api/home", home);
+app.use("/api/doctors", search);
 
 app.use("/api/admin", requireUser("admin"));
 app.use("/api/appointments", requireUser());
@@ -45,6 +47,7 @@ app.use((_req, res) => {
 app.use(handleError);
 
 export default app;
+
 
 
 
