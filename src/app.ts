@@ -9,6 +9,7 @@ import { patient } from "./patient.js";
 import { slots } from "./operator/slots.js";
 import { operator } from "./operator/profile.js";
 import { visits, analytics } from "./operator/visits.js";
+import { admin } from "./admin/index.js";
 import cors from "cors";
 import express from "express";
 import { configured, database } from "./db/client.js";
@@ -20,13 +21,14 @@ app.disable("x-powered-by");
 app.use(cors({ origin: process.env.CLIENT_ORIGIN || "http://localhost:3000" }));
 app.all("/api/auth/*path", auth);
 app.use("/api/profile/avatar", avatars);
+app.put("/api/operator/profile", requireUser("operator"), express.json({ limit: "3mb" }));
 app.use(express.json());
 app.use("/api/home", home);
 app.use("/api/doctors", search, profiles);
 app.use("/api/support", support);
 
 app.use("/api/patient", requireUser("patient"), patient);
-app.use("/api/admin", requireUser("admin"));
+app.use("/api/admin", requireUser("admin"), admin);
 app.use("/api/appointments", requireUser("patient"), appointments);
 app.use(["/api/operator", "/api/slots", "/api/analytics/operator"], requireUser("operator"), (_req, res, next) => {
   res.set("Cache-Control", "private, no-store");
@@ -63,6 +65,7 @@ app.use((_req, res) => {
 app.use(handleError);
 
 export default app;
+
 
 
 
