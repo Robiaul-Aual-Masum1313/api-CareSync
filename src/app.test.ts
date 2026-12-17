@@ -39,3 +39,14 @@ test("health, homepage directory ordering and missing routes", async (t) => {
 });
 
 
+test("protected routes reject missing bearer credentials before accessing MongoDB", async t => {
+  const server = app.listen(0, "127.0.0.1");
+  t.after(() => { server.close(); });
+  await once(server, "listening");
+  const address = server.address();
+  assert.ok(address && typeof address !== "string");
+  const url = "http://127.0.0.1:" + address.port;
+  for (const path of ["appointments", "slots", "admin/users", "dashboard/patient", "dashboard/operator", "dashboard/admin"]) {
+    assert.equal((await fetch(url + "/api/" + path)).status, 401, path);
+  }
+});

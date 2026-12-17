@@ -1,39 +1,24 @@
-import { SignJWT, jwtVerify } from "jose";
 import type { RequestHandler } from "express";
-import { ObjectId, type WithId } from "mongodb";
-import { accounts, type Account, type Role } from "./accounts.js";
+import { ObjectId } from "mongodb";
+import { database } from "../db/client.js";
+import { getAuth } from "./accounts.js";
 
-const audience = "caresync-api";
-const issuer = "caresync";
-export function key() {
-  const secret = process.env.JWT_SECRET;
-  if (!secret || secret.length < 32) throw Error("Missing signing configuration");
-  return new TextEncoder().encode(secret);
-}
-
-export function profile(user: WithId<Account>) {
-  const { name, email, avatar, role } = user;
-  return { id: user._id.toHexString(), name, email, avatar, role };
-}
-
-export function issue(user: WithId<Account>) {
-  return new SignJWT({ version: user.version })
-    .setProtectedHeader({ alg: "HS256" }).setSubject(user._id.toHexString())
-    .setIssuer(issuer).setAudience(audience).setIssuedAt().setExpirationTime("7d").sign(key());
-}
-
-export function requireUser(...roles: Role[]): RequestHandler {
+export function requireUser(...roles: string[]): RequestHandler {
   return async (req, res, next) => {
     const token = req.headers.authorization?.match(/^Bearer (\S+)$/)?.[1];
-    const verified = token && await jwtVerify(token, key(), {
-      issuer, audience, algorithms: ["HS256"], requiredClaims: ["exp", "sub"],
-    }).catch(() => null);
-    if (!verified || !ObjectId.isValid(verified.payload.sub!)) {
+    const result = token && await (await getAuth()).api.verifyJWT({ body: { token } });
+    const payload = result && result.payload;
+    if (!payload || typeof payload.sid !== "string" || !ObjectId.isValid(payload.sid) || !ObjectId.isValid(payload.sub)) {
       res.status(401).json({ error: "Please sign in." });
       return;
     }
-    const user = await (await accounts()).findOne({ _id: new ObjectId(verified.payload.sub) });
-    if (!user || user.version !== verified.payload.version) {
+    const db = await database();
+    const id = new ObjectId(payload.sub);
+    const [session, user] = await Promise.all([
+      db.collection("session").findOne({ _id: new ObjectId(payload.sid), userId: id, expiresAt: { $gt: new Date() } }),
+      db.collection("user").findOne({ _id: id }),
+    ]);
+    if (!session || !user) {
       res.status(401).json({ error: "Session expired." });
       return;
     }
@@ -41,8 +26,8 @@ export function requireUser(...roles: Role[]): RequestHandler {
       res.status(403).json({ error: "Access denied." });
       return;
     }
-    res.locals.user = profile(user);
-    res.locals.version = user.version;
+    const { name, email, image, role } = user;
+    res.locals.user = { id: payload.sub, name, email, image, role };
     next();
   };
 }

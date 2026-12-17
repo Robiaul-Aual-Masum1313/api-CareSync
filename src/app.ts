@@ -1,3 +1,5 @@
+import { auth } from "./auth/routes.js";
+import { requireUser } from "./auth/session.js";
 import cors from "cors";
 import express from "express";
 import { configured, database } from "./db/client.js";
@@ -7,8 +9,18 @@ import { handleError } from "./middleware/errors.js";
 const app = express();
 app.disable("x-powered-by");
 app.use(cors({ origin: process.env.CLIENT_ORIGIN || "http://localhost:3000" }));
+app.all("/api/auth/*path", auth);
 app.use(express.json());
 app.use("/api/home", home);
+
+app.use("/api/admin", requireUser("admin"));
+app.use("/api/appointments", requireUser());
+app.use("/api/slots", requireUser("operator", "admin"));
+for (const role of ["admin", "operator", "patient"] as const) {
+  app.get("/api/dashboard/" + role, requireUser(role), (_req, res) => {
+    res.set("Cache-Control", "no-store").json({ user: res.locals.user });
+  });
+}
 
 app.get("/api/health", (_req, res) => {
   res.json({ service: "CareSync API", status: "ok" });
@@ -31,3 +43,5 @@ app.use((_req, res) => {
 app.use(handleError);
 
 export default app;
+
+

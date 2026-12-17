@@ -29,3 +29,16 @@ To populate an assignment demo database, first check that MONGODB_DB points to t
 Run `npm test` for HTTP tests. For the optional MongoDB lifecycle test, set MONGODB_TEST_URI to a loopback MongoDB server such as mongodb://127.0.0.1:27017 before running tests. The test creates and drops a temporary, randomly named database. It refuses remote hosts.
 
 Run `npm run typecheck`, `npm run build` and `npm start` to check types, compile and serve the compiled API. Vercel uses the Express export from src/index.ts.
+
+## Authentication
+
+Set BETTER_AUTH_SECRET to a random value of at least 32 characters. Use the same secret for instances sharing a database because the JWT plugin stores encrypted signing keys there. CLIENT_ORIGIN is the frontend URL. The frontend proxies /api/auth/* to Express so Better Auth cookies stay on the frontend host.
+
+For Google OAuth, set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET on the backend and register both callback URLs.
+
+- http://localhost:3000/api/auth/callback/google
+- https://web-caresync.vercel.app/api/auth/callback/google
+
+Patients and operators can register with email and password. A new Google account starts as a patient. To seed the reserved assignment administrator, provide ADMIN_PASSWORD in the local environment and run `npm run seed:admin`. The seed leaves existing accounts unchanged.
+
+Use the Better Auth session to request a short-lived JWT at /api/auth/token. Send it as a Bearer token to protected endpoints. The API verifies the signature with Better Auth, checks the session is still active, and reads the current role from MongoDB.

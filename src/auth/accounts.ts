@@ -1,55 +1,67 @@
-import { randomBytes, scrypt, timingSafeEqual } from "node:crypto";
-import type { Collection } from "mongodb";
-import { z } from "zod";
+import { betterAuth } from "better-auth";
+import { mongodbAdapter } from "better-auth/adapters/mongodb";
+import { APIError, createAuthMiddleware } from "better-auth/api";
+import { jwt } from "better-auth/plugins";
 import { database } from "../db/client.js";
 
-export const email = z.email().trim().toLowerCase().max(254);
-export const password = z.string().min(6).max(128).regex(/[A-Z]/).regex(/[a-z]/);
-export const registration = z.object({
-  name: z.string().trim().min(1).max(80),
-  email,
-  password,
-  role: z.enum(["patient", "operator"]),
-  avatar: z.union([z.url({ protocol: /^https$/ }).max(2048), z.literal("")]).default(""),
-}).strict();
+export const adminEmail = "admin@caresync.com";
+export const origin = process.env.CLIENT_ORIGIN || "http://localhost:3000";
+const google = process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET
+  ? { clientId: process.env.GOOGLE_CLIENT_ID, clientSecret: process.env.GOOGLE_CLIENT_SECRET }
+  : undefined;
+export const googleEnabled = Boolean(google);
+export const configured = () => (process.env.BETTER_AUTH_SECRET || process.env.JWT_SECRET || "").length >= 32;
 
-export type Role = "patient" | "operator" | "admin";
-export type Account = {
-  email: string; name: string; role: Role; avatar: string;
-  passwordHash?: string; googleId?: string; suspended?: boolean;
-  version: number; createdAt: Date;
-};
-let initialized: Promise<Collection<Account>> | undefined;
-
-async function initialize() {
-  const users = (await database()).collection<Account>("users");
-  await users.createIndex({ email: 1 }, { unique: true });
-  await users.createIndex({ googleId: 1 }, { unique: true, sparse: true });
-  return users;
+export async function createAuth(seedAdmin = false) {
+  if (!configured()) throw Error("Missing Better Auth secret");
+  const db = await database();
+  await Promise.all([
+    db.collection("user").createIndex({ email: 1 }, { unique: true }),
+    db.collection("session").createIndex({ token: 1 }, { unique: true }),
+    db.collection("account").createIndex({ providerId: 1, accountId: 1 }, { unique: true }),
+    db.collection("session").createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
+  ]);
+  return betterAuth({
+    appName: "CareSync",
+    baseURL: origin,
+    secret: process.env.BETTER_AUTH_SECRET || process.env.JWT_SECRET,
+    trustedOrigins: [origin],
+    database: mongodbAdapter(db, { client: db.client }),
+    emailAndPassword: { enabled: true, minPasswordLength: 6, autoSignIn: !seedAdmin },
+    socialProviders: google ? { google } : {},
+    account: { accountLinking: { enabled: false } },
+    user: { additionalFields: {
+      role: { type: "string", input: false, defaultValue: "patient", required: true },
+      suspended: { type: "boolean", input: false, defaultValue: false, required: true },
+    } },
+    hooks: { before: createAuthMiddleware(async ctx => {
+      if (ctx.path !== "/sign-up/email") return;
+      const { password, role, image } = ctx.body;
+      if (role !== undefined && !["patient", "operator"].includes(role)) {
+        throw new APIError("BAD_REQUEST", { message: "Invalid account type." });
+      }
+      if (image && !/^https:\/\//i.test(image)) throw new APIError("BAD_REQUEST", { message: "Use an HTTPS image URL." });
+      if (typeof password !== "string" || !/[A-Z]/.test(password) || !/[a-z]/.test(password)) {
+        throw new APIError("BAD_REQUEST", { message: "Include uppercase and lowercase letters." });
+      }
+    }) },
+    databaseHooks: { user: { create: { before: async (user, ctx) => {
+      const admin = user.email.toLowerCase() === adminEmail;
+      if (admin && !seedAdmin) throw new APIError("BAD_REQUEST", { message: "Email unavailable." });
+      const operator = ctx?.path === "/sign-up/email" && ctx.body?.role === "operator";
+      return { data: { ...user, role: admin ? "admin" : operator ? "operator" : "patient" } };
+    } } } },
+    plugins: [jwt({ jwt: {
+      issuer: origin, audience: "caresync-api", expirationTime: "5m",
+      definePayload: ({ session }) => ({ sid: session.id }),
+    } })],
+  });
 }
 
-export function accounts() {
-  return initialized ??= initialize().catch(error => {
-    initialized = undefined;
+let instance: ReturnType<typeof createAuth> | undefined;
+export function getAuth() {
+  return instance ??= createAuth().catch(error => {
+    instance = undefined;
     throw error;
   });
-}
-
-function derive(value: string, salt: string) {
-  return new Promise<Buffer>((resolve, reject) => {
-    scrypt(value, salt, 64, { N: 32768, r: 8, p: 3, maxmem: 64 * 1024 * 1024 },
-      (error, key) => error ? reject(error) : resolve(key));
-  });
-}
-
-export async function hashPassword(value: string) {
-  const salt = randomBytes(16).toString("hex");
-  return salt + ":" + (await derive(value, salt)).toString("hex");
-}
-
-export async function matches(value: string, stored?: string) {
-  const [salt, hash] = stored?.split(":") ?? ["missing", ""];
-  const actual = await derive(value, salt);
-  const expected = Buffer.from(hash, "hex");
-  return actual.length === expected.length && timingSafeEqual(actual, expected);
 }
