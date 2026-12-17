@@ -76,6 +76,8 @@ test("only the public ImgBB image URL is returned", async () => {
   });
   assert.equal(result, url);
   await assert.rejects(uploadAvatar(bytes, "test-key", async () =>
+    Response.json({ error: { message: "Down for maintenance" } }, { status: 400 })), /maintenance/);
+  await assert.rejects(uploadAvatar(bytes, "test-key", async () =>
     Response.json({ success: true, data: { url: "https://other.example/photo" } })));
 });
 

@@ -15,6 +15,8 @@ export async function prepareAvatar(bytes: Buffer, type: string) {
     .webp({ quality: 85 }).toBuffer();
 }
 
+class MaintenanceError extends Error {}
+
 export async function uploadAvatar(bytes: Buffer, key: string, send = fetch) {
   const body = new FormData();
   body.set("key", key);
@@ -22,8 +24,9 @@ export async function uploadAvatar(bytes: Buffer, key: string, send = fetch) {
   const response = await send("https://api.imgbb.com/1/upload", {
     method: "POST", body, redirect: "error", signal: AbortSignal.timeout(15000),
   });
-  if (!response.ok) throw Error("Upload failed");
   const result = await response.json();
+  if (/maintenance/i.test(result?.error?.message ?? "")) throw new MaintenanceError("ImgBB maintenance");
+  if (!response.ok) throw Error("Upload failed");
   const url = new URL(result.data.url);
   if (!result.success || url.origin !== "https://i.ibb.co" || url.username || url.password) {
     throw Error("Unexpected image host");
@@ -42,7 +45,10 @@ avatars.post("/", requireUser(), express.raw({ type: [...types.keys()], limit: "
   try {
     const url = await uploadAvatar(image, key);
     return res.json({ url });
-  } catch {
+  } catch (error) {
+    if (error instanceof MaintenanceError) {
+      return res.status(503).json({ error: "ImgBB is under maintenance. Try again later." });
+    }
     return res.status(502).json({ error: "ImgBB could not save the photo. Please retry." });
   }
 });
