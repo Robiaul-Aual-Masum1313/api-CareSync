@@ -81,3 +81,25 @@ test("only the public ImgBB image URL is returned", async () => {
     Response.json({ success: true, data: { url: "https://other.example/photo" } })));
 });
 
+
+import { parseSearch } from "./directory/search.js";
+import { ticketFields } from "./support.js";
+
+test("directory combines filters and treats search text literally", () => {
+  const params = parseSearch({ department: "Pediatrics", location: "Dhaka", minFee: "200", maxFee: "800", q: ".*", page: "2" });
+  assert.equal(params?.page, 2);
+  assert.equal(params?.filter.city, "Dhaka");
+  assert.equal(params?.filter.specialty, "Pediatrics");
+  assert.deepEqual(params?.filter.fee, { $gte: 200, $lte: 800 });
+  assert.equal(String(params?.filter.$or?.[0].name), "/\\.\\*/i");
+  for (const bad of [{ page: "0" }, { limit: "500" }, { sort: "__proto__" }, { minFee: "20", maxFee: "10" }, { q: ["a"] }]) {
+    assert.equal(parseSearch(bad), null);
+  }
+});
+
+test("support tickets reject malformed data and discard extra fields", () => {
+  const fields = { name: "Test", email: "demo@example.com", subject: "Login", message: "Help" };
+  assert.deepEqual(ticketFields({ ...fields, status: "closed" }), fields);
+  assert.equal(ticketFields({ ...fields, email: "invalid" }), null);
+  assert.equal(ticketFields({ ...fields, message: " " }), null);
+});
