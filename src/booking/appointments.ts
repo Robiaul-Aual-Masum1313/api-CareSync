@@ -32,7 +32,8 @@ appointments.use((_req, res, next) => {
 appointments.get("/", async (_req, res) => {
   const collection = await records(await database());
   const items = await collection.find({ patientId: new ObjectId(res.locals.user.id) },
-    { projection: { patientId: 0, occupied: 0 } }).sort({ start: -1 }).toArray();
+    { projection: { doctorId: 1, doctorName: 1, specialty: 1, clinic: 1, city: 1, start: 1, end: 1,
+      mode: 1, fee: 1, status: 1, paymentStatus: 1, demo: 1, symptoms: 1, prescription: 1, consultationNotes: 1 } }).sort({ start: -1 }).toArray();
   res.json({ items });
 });
 
@@ -72,3 +73,4 @@ appointments.patch("/:id/cancel", async (req, res) => {
   if (!result.modifiedCount) return res.status(409).json({ error: "This appointment cannot be cancelled." });
   return res.json({ status: "Cancelled" });
 });
+

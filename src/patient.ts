@@ -65,3 +65,24 @@ patient.route("/saved/:id")
     );
     res.json({ saved: false });
   });
+
+patient.get("/payments", async (_req, res) => {
+  const items = await (await database()).collection("payments").find(
+    { patientId: new ObjectId(res.locals.user.id) },
+    { projection: { appointmentId: 1, transactionId: 1, status: 1, amount: 1, currency: 1, createdAt: 1 } },
+  ).sort({ createdAt: -1 }).toArray();
+  res.json({ items });
+});
+
+patient.get("/payments/:id/receipt", async (req, res) => {
+  if (!ObjectId.isValid(req.params.id)) return res.sendStatus(404);
+  const payment = await (await database()).collection("payments").findOne({
+    _id: new ObjectId(req.params.id), patientId: new ObjectId(res.locals.user.id), status: "Paid",
+  });
+  if (!payment) return res.status(404).json({ error: "Receipt unavailable." });
+  res.attachment("CareSync-" + payment._id.toHexString() + ".txt").type("text/plain").send([
+    "CareSync payment receipt", "Status: Paid", "Transaction: " + payment.transactionId,
+    "Appointment: " + payment.appointmentId, "Date: " + new Date(payment.createdAt).toISOString(),
+    "Total: " + payment.currency + " " + payment.amount,
+  ].join("\n"));
+});
