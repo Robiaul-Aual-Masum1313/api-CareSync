@@ -5,6 +5,7 @@ import { search } from "./directory/search.js";
 import { support } from "./support.js";
 import { profiles } from "./booking/profile.js";
 import { appointments } from "./booking/appointments.js";
+import { patient } from "./patient.js";
 import cors from "cors";
 import express from "express";
 import { configured, database } from "./db/client.js";
@@ -21,6 +22,7 @@ app.use("/api/home", home);
 app.use("/api/doctors", search, profiles);
 app.use("/api/support", support);
 
+app.use("/api/patient", requireUser("patient"), patient);
 app.use("/api/admin", requireUser("admin"));
 app.use("/api/appointments", requireUser("patient"), appointments);
 app.use("/api/slots", requireUser("operator", "admin"));
@@ -51,6 +53,7 @@ app.use((_req, res) => {
 app.use(handleError);
 
 export default app;
+
 
 
 

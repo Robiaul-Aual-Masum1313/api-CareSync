@@ -47,7 +47,7 @@ test("protected routes reject missing bearer credentials before accessing MongoD
   const address = server.address();
   assert.ok(address && typeof address !== "string");
   const url = "http://127.0.0.1:" + address.port;
-  for (const path of ["appointments", "slots", "admin/users", "dashboard/patient", "dashboard/operator", "dashboard/admin"]) {
+  for (const path of ["patient", "appointments", "slots", "admin/users", "dashboard/patient", "dashboard/operator", "dashboard/admin"]) {
     assert.equal((await fetch(url + "/api/" + path)).status, 401, path);
   }
 });
@@ -102,4 +102,16 @@ test("support tickets reject malformed data and discard extra fields", () => {
   assert.deepEqual(ticketFields({ ...fields, status: "closed" }), fields);
   assert.equal(ticketFields({ ...fields, email: "invalid" }), null);
   assert.equal(ticketFields({ ...fields, message: " " }), null);
+});
+
+
+import { profileFields } from "./patient.js";
+
+test("patient updates normalize contact fields and exclude identity and roles", () => {
+  const fields = { name: " Demo ", phone: "+880 1700-000000", bio: " Hello " };
+  assert.deepEqual(profileFields({ ...fields, role: "admin", email: "test@example.com", saved: [] }),
+    { name: "Demo", phone: "+8801700000000", bio: "Hello" });
+  for (const invalid of [{ name: " " }, { phone: "text" }, { bio: "x".repeat(501) }]) {
+    assert.equal(profileFields({ ...fields, ...invalid }), null);
+  }
 });
