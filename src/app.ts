@@ -1,5 +1,6 @@
 import { auth } from "./auth/routes.js";
 import { requireUser } from "./auth/session.js";
+import { avatars } from "./avatar.js";
 import cors from "cors";
 import express from "express";
 import { configured, database } from "./db/client.js";
@@ -10,6 +11,7 @@ const app = express();
 app.disable("x-powered-by");
 app.use(cors({ origin: process.env.CLIENT_ORIGIN || "http://localhost:3000" }));
 app.all("/api/auth/*path", auth);
+app.use("/api/profile/avatar", avatars);
 app.use(express.json());
 app.use("/api/home", home);
 
@@ -43,5 +45,6 @@ app.use((_req, res) => {
 app.use(handleError);
 
 export default app;
+
 
 
