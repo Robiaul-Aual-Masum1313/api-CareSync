@@ -3,7 +3,7 @@ import { once } from "node:events";
 import test from "node:test";
 import app from "./app.js";
 
-test("health endpoint and missing routes", async (t) => {
+test("health, homepage directory ordering and missing routes", async (t) => {
   const server = app.listen(0, "127.0.0.1");
   t.after(() => server.close());
   await once(server, "listening");
@@ -13,5 +13,15 @@ test("health endpoint and missing routes", async (t) => {
   const response = await fetch(url + "/api/health");
   assert.equal(response.status, 200);
   assert.equal((await response.json()).status, "ok");
+  const directory = await fetch(url + "/api/home");
+  assert.equal(directory.status, 200);
+  const { demo, specialists, departments } = await directory.json();
+  assert.equal(demo, true);
+  assert.equal(new Set(departments).size, 6);
+  for (const [index, doctor] of specialists.entries()) {
+    assert.ok(departments.includes(doctor.specialty));
+    if (index) assert.ok(doctor.rating <= specialists[index - 1].rating);
+  }
   assert.equal((await fetch(url + "/missing")).status, 404);
 });
+
