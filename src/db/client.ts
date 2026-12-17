@@ -6,7 +6,7 @@ export function configured() {
   return Boolean(process.env.MONGODB_URI?.trim());
 }
 
-export async function database(): Promise<Db> {
+async function openDatabase(): Promise<Db> {
   const uri = process.env.MONGODB_URI?.trim();
   if (!uri) throw new Error("MongoDB is not configured");
 
@@ -32,4 +32,14 @@ export async function disconnect() {
   const client = await pending;
   pending = undefined;
   await client?.close();
+}
+
+export class DatabaseUnavailable extends Error {}
+
+export async function database() {
+  try {
+    return await openDatabase();
+  } catch {
+    throw new DatabaseUnavailable("Database unavailable");
+  }
 }

@@ -4,6 +4,7 @@ import test from "node:test";
 import app from "./app.js";
 
 test("health, homepage directory ordering and missing routes", async (t) => {
+  delete process.env.MONGODB_URI;
   const server = app.listen(0, "127.0.0.1");
   t.after(() => server.close());
   await once(server, "listening");
@@ -22,6 +23,19 @@ test("health, homepage directory ordering and missing routes", async (t) => {
     assert.ok(departments.includes(doctor.specialty));
     if (index) assert.ok(doctor.rating <= specialists[index - 1].rating);
   }
+  const ready = await fetch(url + "/api/ready");
+  assert.equal(ready.status, 503);
+  assert.equal((await ready.json()).database, "unconfigured");
+  const malformed = await fetch(url + "/api/home", {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: "{invalid",
+  });
+  assert.equal(malformed.status, 400);
+  assert.deepEqual(await malformed.json(), { error: "Invalid JSON" });
+  process.env.MONGODB_URI = "invalid:secret";
+  const unavailable = await fetch(url + "/api/home");
+  assert.equal(unavailable.status, 503);
+  assert.deepEqual(await unavailable.json(), { error: "Database unavailable" });
   assert.equal((await fetch(url + "/missing")).status, 404);
 });
+
 
