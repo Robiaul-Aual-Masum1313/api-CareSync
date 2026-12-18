@@ -32,8 +32,9 @@ The production builds and TypeScript checks passed in both repositories. Fronten
 - Google OAuth consent, a new ImgBB upload, Stripe decline and cancellation, and all browser engines were not independently verified in this run.
 - Demo clinics and planned advisors are identified as such. Online bookings schedule a visit without hosting video calls.
 
-## Submission review
+## Final deployment review
 
-Both READMEs describe setup, features and access. The brief requests published test credentials for all three roles and a specified admin password. The owner chose a private admin password. Provide reviewer access separately and resolve the credential requirement before grading. No private passwords were committed.
-
-The deployed frontend uses web-caresync.vercel.app. The brief lists caresync-health.vercel.app. Confirm whether that exact hostname is required. Verify repository visibility and accessible submission links before handoff.
+- Verified patient and operator reviewer sign-ins and authorized dashboard responses. The operator starts unverified. Reviewer passwords remain private, which differs from the published-credentials requirement.
+- Stripe sandbox displayed the expected card decline. Returning to CareSync preserved the pending appointment without a payment record. Cancelling the appointment expired the open Stripe session.
+- The deployed ImgBB endpoint uploaded a synthetic color square. Google sign-in returned the expected Google authorization host and deployed callback. Personal account consent and callback completion remain untested.
+- Both repositories are public. The deployed frontend is https://web-caresync.vercel.app/ while the brief lists caresync-health.vercel.app. No custom alias was assigned.

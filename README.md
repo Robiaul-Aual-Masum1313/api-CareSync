@@ -6,7 +6,17 @@ Express 5 and TypeScript API for the [CareSync frontend](https://web-caresync.ve
 
 The API supports verified specialist searches, slot collision checks, patient bookings, operator analytics, admin review, [Stripe sandbox payments](STRIPE.md) and private PDF invoices. Set GEMINI_API_KEY for fictional directory questions. GEMINI_MODEL defaults to gemini-3.1-flash-lite. Keyword search remains available when Gemini cannot respond.
 
-Create test patients and operators through the [registration page](https://web-caresync.vercel.app/register). Use fictional information. The administrator account is admin@caresync.com. Its password is shared privately.
+## Reviewer access
+
+[Sign in](https://web-caresync.vercel.app/login) with the matching password supplied privately by the project owner. Please use fictional data only.
+
+| Role | Email | Starting point |
+| --- | --- | --- |
+| Patient | caresync-patient-847c3f65@example.com | [Bookings](https://web-caresync.vercel.app/dashboard/patient?tab=appointments) |
+| Doctor / operator | caresync-operator-57e2005f@example.com | [Practice profile](https://web-caresync.vercel.app/dashboard/operator?tab=profile) |
+| Administrator | admin@caresync.com | [Applications](https://web-caresync.vercel.app/dashboard/admin?tab=doctors) |
+
+The reviewer operator starts without an approved profile. Submit fictional credentials and a sample certificate for review. Approval publishes the profile and switches the directory from demo listings to approved operators. Add future slots before testing a booking. The [registration page](https://web-caresync.vercel.app/register) also supports separate patient and operator accounts.
 
 ## Local development
 
@@ -15,6 +25,7 @@ Use Node.js 24 and npm. Run these commands in PowerShell from the API repository
 ```powershell
 npm ci
 if (!(Test-Path .env)) { Copy-Item .env.example .env }
+# Configure the ignored .env file before starting the server.
 npm run dev
 ```
 
@@ -52,3 +63,11 @@ Use the Better Auth session to request a short-lived JWT at /api/auth/token. Sen
 ## Profile photos
 
 Set IMGBB_API_KEY only in the backend environment. POST /api/profile/avatar accepts a raw JPEG, PNG or WebP body with a Bearer token, up to 3 MiB and 25 megapixels. The API strips metadata and uploads a WebP to ImgBB. Photos are accessible by URL. Better Auth stores the URL in user.image. Replacing an avatar does not delete the old hosted file.
+
+## Deployment checklist
+
+1. Use a separate Atlas database for development. Booking transactions require a replica set. Set MONGODB_URI, MONGODB_DB, CLIENT_ORIGIN and BETTER_AUTH_SECRET before launching the API.
+2. For a new demo database, use npm run seed and set ADMIN_PASSWORD privately before npm run seed:admin. Never put working passwords or provider keys in the example file.
+3. Configure Google OAuth, IMGBB_API_KEY, GEMINI_API_KEY and the [Stripe sandbox keys and webhook](STRIPE.md). Enable the two Stripe events on the deployed API endpoint.
+4. Run the [web client](https://github.com/Robiaul-Aual-Masum1313/web-CareSync) with NEXT_PUBLIC_API_URL pointing to this API. For production use https://api-caresync.vercel.app and the matching frontend CLIENT_ORIGIN.
+5. Check [readiness](https://api-caresync.vercel.app/api/ready), sign in and refresh each role dashboard. See [test results and limitations](AUDIT.md).
