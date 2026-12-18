@@ -1,3 +1,4 @@
+import { webhook } from "./booking/payments.js";
 import { auth } from "./auth/routes.js";
 import { requireUser } from "./auth/session.js";
 import { avatars } from "./avatar.js";
@@ -22,6 +23,7 @@ app.use(cors({ origin: process.env.CLIENT_ORIGIN || "http://localhost:3000" }));
 app.all("/api/auth/*path", auth);
 app.use("/api/profile/avatar", avatars);
 app.put("/api/operator/profile", requireUser("operator"), express.json({ limit: "3mb" }));
+app.post("/api/payments/webhook", express.raw({ type: "application/json" }), webhook);
 app.use(express.json());
 app.use("/api/home", home);
 app.use("/api/doctors", search, profiles);
@@ -65,14 +67,3 @@ app.use((_req, res) => {
 app.use(handleError);
 
 export default app;
-
-
-
-
-
-
-
-
-
-
-

@@ -1,3 +1,4 @@
+import { checkout, closeCheckout } from "./payments.js";
 import { Router } from "express";
 import { MongoServerError, ObjectId, type Db } from "mongodb";
 import { database } from "../db/client.js";
@@ -28,6 +29,8 @@ appointments.use((_req, res, next) => {
   res.set("Cache-Control", "private, no-store");
   next();
 });
+
+appointments.use(checkout);
 
 appointments.get("/", async (_req, res) => {
   const collection = await records(await database());
@@ -78,9 +81,10 @@ appointments.post("/", async (req, res) => {
 appointments.patch("/:id/cancel", async (req, res) => {
   if (!ObjectId.isValid(req.params.id)) return res.status(400).json({ error: "Invalid appointment." });
   const collection = await records(await database());
+  await closeCheckout(await database(), new ObjectId(req.params.id), new ObjectId(res.locals.user.id));
   const result = await collection.updateOne({
     _id: new ObjectId(req.params.id), patientId: new ObjectId(res.locals.user.id),
-    status: "Pending", paymentStatus: "Unpaid", start: { $gt: new Date() },
+    status: "Pending", paymentStatus: "Unpaid", stripeSession: { $exists: false }, start: { $gt: new Date() },
   }, { $set: { status: "Cancelled", occupied: false, cancelledAt: new Date() } });
   if (!result.modifiedCount) return res.status(409).json({ error: "This appointment cannot be cancelled." });
   return res.json({ status: "Cancelled" });
