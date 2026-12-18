@@ -41,7 +41,7 @@ admin.get("/overview", async (_req, res) => {
 
 const views = {
   users: ["user", "name email role suspended createdAt"],
-  doctors: ["specialists", "name specialty clinic city qualifications registration fee bio reviewStatus reviewReason active verified updatedAt hasCredential"],
+  doctors: ["specialists", "name specialty clinic city qualifications registration fee conditions bio reviewStatus reviewReason active verified updatedAt hasCredential"],
   appointments: ["appointments", "patientId doctorName start clinic city mode fee status paymentStatus specialty demo"],
   payments: ["payments", "appointmentId transactionId createdAt status amount currency patientId"],
 } as const;

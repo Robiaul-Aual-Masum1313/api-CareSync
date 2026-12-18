@@ -10,7 +10,7 @@ operator.get("/profile", async (_req, res) => {
   const profile = await (await database()).collection("specialists").findOne(
     { _id: operatorId, operatorId },
     { projection: { name: 1, specialty: 1, city: 1, clinic: 1, qualifications: 1, registration: 1,
-      bio: 1, fee: 1, verified: 1, active: 1, reviewStatus: 1, reviewReason: 1, hasCredential: 1 } },
+      conditions: 1, bio: 1, fee: 1, verified: 1, active: 1, reviewStatus: 1, reviewReason: 1, hasCredential: 1 } },
   );
   res.json({ profile, departments: await departments(await database()) });
 });
@@ -29,6 +29,11 @@ operator.put("/profile", async (req, res) => {
   const db = await database();
   const names = await departments(db);
   if (!names.includes(fields.specialty)) return res.status(400).json({ error: "Select a listed department." });
+  const conditions = req.body.conditions ?? "";
+  if (typeof conditions !== "string" || conditions.length > 300) {
+    return res.status(400).json({ error: "List conditions in up to 300 characters." });
+  }
+  fields.conditions = conditions.trim();
   const credential = req.body.credential;
   if (credential) {
     if (typeof credential !== "string") return res.sendStatus(400);
@@ -52,4 +57,3 @@ operator.put("/profile", async (req, res) => {
   }, { upsert: true });
   res.json({ reviewStatus: "Pending" });
 });
-

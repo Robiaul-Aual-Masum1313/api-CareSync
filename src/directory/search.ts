@@ -26,7 +26,18 @@ export function parseSearch(query: Record<string, unknown>) {
   if (clinic) filter.clinic = clinic;
   if (q) {
     const term = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i");
-    filter.$or = [{ name: term }, { clinic: term }, { city: term }, { specialty: term }, { conditions: term }];
+    filter.$or = [{ name: term }, { clinic: term }, { city: term }, { specialty: term }, { conditions: term }, { bio: term }];
+    // Seeded demo records predate the searchable conditions field.
+    const examples = [
+      ["Cardiology", "heart disease hypertension arrhythmia"],
+      ["Neurology", "migraine headache epilepsy"],
+      ["Pediatrics", "childhood fever ear infection"],
+      ["Dermatology", "acne eczema rash psoriasis"],
+      ["Orthopedics", "arthritis fracture joint pain"],
+      ["General Medicine", "diabetes fever flu"],
+    ];
+    const specialties = examples.filter(([, tags]) => term.test(tags)).map(([name]) => name);
+    if (specialties.length) filter.$or.push({ demo: true, specialty: { $in: specialties } });
   }
   return { filter, sort: orders[sort], page: +page, limit: +limit };
 }
