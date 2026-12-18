@@ -61,14 +61,14 @@ appointments.post("/", async (req, res) => {
     };
     const inserted = doctor.demo ? await collection.insertOne(record) :
       await db.client.withSession(session => session.withTransaction(async () => {
-        const locked = await db.collection("specialists").updateOne(
+        const locked = await db.collection("specialists").findOneAndUpdate(
           { _id: doctor._id, active: true, verified: true },
-          { $inc: { scheduleVersion: 1 } }, { session },
+          { $inc: { scheduleVersion: 1 } }, { session, projection: { registration: 1 } },
         );
-        if (!locked.matchedCount) return null;
+        if (!locked) return null;
         const available = await db.collection("slots").findOne({ doctorId: doctor._id, active: true, ...slot }, { session });
         if (!available) return null;
-        return collection.insertOne(record, { session });
+        return collection.insertOne({ ...record, doctorRegistration: locked.registration }, { session });
       }));
     if (!inserted) return conflict();
     return res.status(201).json({ id: inserted.insertedId, status: "Pending", paymentStatus: "Unpaid" });
@@ -107,6 +107,6 @@ appointments.patch("/:id/rating", async (req, res) => {
     { $match: { doctorId: visit.doctorId, status: "Completed" } },
     { $group: { _id: null, average: { $avg: "$rating" } } },
   ]).toArray();
-  await db.collection("specialists").updateOne({ _id: visit.doctorId }, { $set: { rating: Math.round(summary.average * 10) / 10 } });
+  await db.collection("specialists").findOneAndUpdate({ _id: visit.doctorId }, { $set: { rating: Math.round(summary.average * 10) / 10 } });
   res.json({ rating });
 });
