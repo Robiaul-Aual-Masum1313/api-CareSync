@@ -1,3 +1,4 @@
+import { assistant } from "./assistant.js";
 import { webhook } from "./booking/payments.js";
 import { auth } from "./auth/routes.js";
 import { requireUser } from "./auth/session.js";
@@ -29,6 +30,7 @@ app.use("/api/home", home);
 app.use("/api/doctors", search, profiles);
 app.use("/api/support", support);
 
+app.use("/api/patient/assistant", requireUser("patient"), assistant);
 app.use("/api/patient", requireUser("patient"), patient);
 app.use("/api/admin", requireUser("admin"), admin);
 app.use("/api/appointments", requireUser("patient"), appointments);
