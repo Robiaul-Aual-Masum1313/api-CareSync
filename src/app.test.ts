@@ -1,4 +1,4 @@
-import { questions, answer } from "./assistant.js";
+import { questions, answer, directorySearch } from "./assistant.js";
 import assert from "node:assert/strict";
 import { once } from "node:events";
 import test from "node:test";
@@ -145,4 +145,10 @@ test("assistant accepts only listed departments and fixed responses", () => {
     assert.ok(!result.text.includes("invented"));
   }
   assert.match(answer("emergency", "", []).text, /emergency services/);
+});
+
+test("directory fallback only returns departments from the active catalog", () => {
+  assert.equal(directorySearch("itchy skin", ["Dermatology"]).department, "Dermatology");
+  assert.equal(directorySearch("heart specialist", ["Dermatology"]).department, "");
+  assert.equal(directorySearch("how to book", []).intent, "booking");
 });

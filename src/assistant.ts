@@ -60,7 +60,7 @@ assistant.post("/", async (req, res) => {
     return res.json({ ...answer("emergency", "", []), doctors: [], emergency: true });
   }
   const key = process.env.GEMINI_API_KEY?.trim();
-  if (!key) return res.status(503).json({ error: "The assistant is offline. You can still browse specialists." });
+
   const db = await database();
   // A single expiring window per patient works across serverless instances. No chat text is stored.
   const now = Date.now();
@@ -74,13 +74,32 @@ assistant.post("/", async (req, res) => {
   ] } } }], { projection: { _id: 1 } });
   if (!user) return res.status(429).json({ error: "Please wait a minute before sending more questions." });
   const directory = await loadDirectory(db);
+  let fallback = false;
+  let result;
   try {
-    const result = await classify(key, queries, directory.departments);
-    const reply = answer(result.intent, result.department, directory.departments);
-    const doctors = directory.specialists.filter(d => "_id" in d && d.specialty === reply.department).slice(0, 3);
-    res.json({ ...reply, doctors, demo: directory.demo, emergency: result.intent === "emergency" });
-  } catch (err) {
-    const limited = err instanceof Error && err.message === "429";
-    res.status(limited ? 429 : 503).json({ error: limited ? "Gemini quota reached. Try again later." : "Gemini is unavailable. Try again or browse specialists." });
+    if (!key) throw Error("Unavailable");
+    result = await classify(key, queries, directory.departments);
+    if (typeof result?.intent !== "string") throw Error("Invalid classification");
+  } catch {
+    fallback = true;
+    result = directorySearch(latest, directory.departments);
   }
+  const reply = answer(result.intent, result.department, directory.departments);
+  if (fallback) reply.text = "Gemini unavailable · Keyword search only. " + reply.text;
+  const doctors = directory.specialists.filter(d => "_id" in d && d.specialty === reply.department).slice(0, 3);
+  res.json({ ...reply, doctors, demo: directory.demo, emergency: result.intent === "emergency", fallback });
 });
+
+export function directorySearch(query: string, available: string[]) {
+  if (/\b(book|booking|reserve)\b/i.test(query)) return { intent: "booking", department: "" };
+  const topics = new Map([
+    ["Dermatology", /\b(skin|rash|acne|dermatologist)\b/i],
+    ["Cardiology", /\b(heart|cardiologist)\b/i],
+    ["Neurology", /\b(brain|nerves?|neurologist)\b/i],
+    ["Pediatrics", /\b(pediatrician|children|child)\b/i],
+    ["Orthopedics", /\b(bones?|joints?|orthopedist)\b/i],
+    ["General Medicine", /\bgeneral physician\b/i],
+  ]);
+  const department = available.find(name => query.toLowerCase().includes(name.toLowerCase()) || topics.get(name)?.test(query));
+  return { intent: "search", department: department || "" };
+}
