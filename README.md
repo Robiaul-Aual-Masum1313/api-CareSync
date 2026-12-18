@@ -1,73 +1,153 @@
-# CareSync API
+# CareSync – Healthcare Appointment API
 
-Express 5 and TypeScript API for the [CareSync frontend](https://web-caresync.vercel.app/). The [deployed API](https://api-caresync.vercel.app/api/health) runs on Vercel.
+CareSync's REST API connects the specialist directory, appointment calendar and payment history. It authenticates users, prevents conflicting reservations and supplies the patient, operator and administrator dashboards.
 
-## Features and review access
+## 🌐 Live API
 
-The API supports verified specialist searches, slot collision checks, patient bookings, operator analytics, admin review, [Stripe sandbox payments](STRIPE.md) and private PDF invoices. Set GEMINI_API_KEY for fictional directory questions. GEMINI_MODEL defaults to gemini-3.1-flash-lite. Keyword search remains available when Gemini cannot respond.
+[API health](https://api-caresync.vercel.app/api/health) · [Database readiness](https://api-caresync.vercel.app/api/ready) · [CareSync website](https://web-caresync.vercel.app/)
 
-## Reviewer access
+## ✨ Key Features
 
-[Sign in](https://web-caresync.vercel.app/login) with the matching password supplied privately by the project owner. Please use fictional data only.
+- **Authentication and roles** — Email and Google sign-in through Better Auth. Protected routes verify the JWT, active session and current account permissions.
+- **Specialist directory** — Search by name, condition or clinic and combine department, location and fee filters with sorting and pagination.
+- **Scheduling** — Check overlapping slots and use MongoDB transactions and a unique index to prevent double bookings.
+- **Consultations** — Track attendance and appointment progress, store consultation notes and prescriptions, and collect ratings.
+- **Payments** — Create Stripe test sessions using the stored fee. Signed webhooks and return verification share one settlement process to prevent duplicate receipts.
+- **Invoices** — Generate PDF invoices for paid visits with doctor registration details, a fee breakdown and payment confirmation.
+- **Administration** — Review private credential images, manage departments and accounts, and aggregate revenue, bookings and ratings.
+- **Directory assistant** — Match fictional examples to available departments with Gemini. If the provider is unavailable, the API labels keyword search results.
+- **Profile images** — Validate images, remove metadata and upload avatars to ImgBB. Credential documents stay separate from public avatars.
 
-| Role | Email | Starting point |
-| --- | --- | --- |
-| Patient | patient@caresync.com | [Bookings](https://web-caresync.vercel.app/dashboard/patient?tab=appointments) |
-| Doctor / operator | doctor@caresync.com | [Practice profile](https://web-caresync.vercel.app/dashboard/operator?tab=profile) |
-| Administrator | admin@caresync.com | [Applications](https://web-caresync.vercel.app/dashboard/admin?tab=doctors) |
+## 🛠️ Technology Stack
 
-The reviewer operator starts without an approved profile. Submit fictional credentials and a sample certificate for review. Approval publishes the profile and switches the directory from demo listings to approved operators. Add future slots before testing a booking. The [registration page](https://web-caresync.vercel.app/register) also supports separate patient and operator accounts.
+| Area | Technologies |
+| --- | --- |
+| Runtime and framework | Node.js, Express 5, TypeScript |
+| Database | MongoDB Atlas, MongoDB Node.js driver |
+| Authentication | Better Auth, MongoDB adapter, JWT, Google OAuth |
+| Payments and invoices | Stripe Checkout, webhooks, PDFKit |
+| Integrations | Gemini API, ImgBB, Sharp |
+| Development and testing | tsx, Node.js test runner |
+| Hosting | Vercel |
 
-## Local development
+## 📦 Installation Instructions
 
-Use Node.js 24 and npm. Run these commands in PowerShell from the API repository.
+Use Node.js 24, npm, Git and MongoDB Atlas or a local MongoDB replica set. Booking and payment transactions require replica-set support.
 
-```powershell
+### 1. Clone the Repository
+
+```bash
+git clone https://github.com/Robiaul-Aual-Masum1313/api-CareSync.git
+```
+
+### 2. Navigate to the Project Directory
+
+```bash
+cd api-CareSync
+```
+
+### 3. Install Dependencies
+
+```bash
 npm ci
-if (!(Test-Path .env)) { Copy-Item .env.example .env }
-# Configure the ignored .env file before starting the server.
+```
+
+### 4. Configure Environment Variables
+
+Copy `.env.example` to `.env` in the project root. Use a separate development database and keep the populated file out of Git.
+
+```dotenv
+PORT=5000
+CLIENT_ORIGIN=http://localhost:3000
+MONGODB_URI=mongodb://127.0.0.1:27017
+MONGODB_DB=caresync_dev
+BETTER_AUTH_SECRET=
+
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=
+ADMIN_PASSWORD=
+IMGBB_API_KEY=
+STRIPE_SECRET_KEY=
+STRIPE_WEBHOOK_SECRET=
+GEMINI_API_KEY=
+GEMINI_MODEL=gemini-3.1-flash-lite
+```
+
+**Core configuration**
+
+- Replace `MONGODB_URI` with your Atlas connection string if you use Atlas. Set `MONGODB_DB` to the database you intend to use.
+- Set `CLIENT_ORIGIN` to the frontend origin without a trailing slash. The frontend proxies Better Auth requests to this service.
+- Generate a private `BETTER_AUTH_SECRET` of at least 32 characters. Instances sharing a database must use the same secret.
+
+```bash
+node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
+```
+
+**Optional integrations**
+
+| Variables | Setup |
+| --- | --- |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Create a Google OAuth web client and register the frontend callbacks below. |
+| `ADMIN_PASSWORD` | Set a private password before running the admin seed. |
+| `IMGBB_API_KEY` | Enable avatar uploads. Anyone with the hosted image URL can view it. |
+| `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | Use a sandbox key and the signing secret for the current endpoint. See the [Stripe setup guide](STRIPE.md). |
+| `GEMINI_API_KEY`, `GEMINI_MODEL` | Enable Gemini directory matching. Use fictional examples and omit personal medical information. |
+
+Register the Google callback URLs for the environments you use.
+
+```text
+http://localhost:3000/api/auth/callback/google
+https://web-caresync.vercel.app/api/auth/callback/google
+```
+
+### 5. Run the Development Server
+
+To populate a development database with fictional specialists, run `npm run seed`. To create the initial administrator, set `ADMIN_PASSWORD` and run `npm run seed:admin`. The seed commands preserve existing profiles and accounts. Neither runs automatically.
+
+```bash
 npm run dev
 ```
 
-The local server listens on port 5000 by default. Set CLIENT_ORIGIN to the frontend origin without a trailing slash. Use http://localhost:3000 locally and https://web-caresync.vercel.app in production.
+Check [server health](http://localhost:5000/api/health) and [database connectivity](http://localhost:5000/api/ready). Start the [frontend](https://github.com/Robiaul-Aual-Masum1313/web-CareSync) in another terminal.
 
-## MongoDB Atlas
+## 🔌 API Overview
 
-Set MONGODB_URI in the ignored backend .env and in the Vercel API project. Use the Atlas driver connection string with the database user's encoded credentials. Keep this setting server-side. MONGODB_DB selects the database and defaults to caresync. Configure database access for the application and allow the relevant client addresses in Atlas. Restart the local server or redeploy the API after changing the environment.
+Use the base URL `http://localhost:5000/api` locally. For protected routes, obtain a JWT from `GET /api/auth/token` using a signed-in session and send `Authorization: Bearer <token>`.
 
-- GET /api/health checks whether Express is running.
-- GET /api/ready pings MongoDB. It returns 503 if the URI is missing or the database cannot be reached.
-- GET /api/home lists active, verified specialists in descending rating order. Public fields are name, specialty, city, clinic, rating and fee. When no verified active real profiles exist, the endpoint serves labeled demo profiles from MongoDB or the built-in preview. A configured connection failure returns an error.
+| Method | Path relative to the base URL | Access |
+| --- | --- | --- |
+| GET | `/doctors?department=Cardiology&location=Dhaka&sort=lowest&page=1` | Public |
+| GET | `/doctors/:id` | Public |
+| GET, POST | `/appointments` | Patient |
+| PATCH | `/appointments/:id/cancel` | Patient |
+| POST | `/appointments/:id/checkout` | Patient |
+| GET | `/patient/payments/:id/receipt` | Payment owner |
+| POST | `/patient/assistant` | Patient |
+| GET, POST | `/slots` | Operator |
+| GET | `/operator/visits`, `/analytics/operator` | Operator |
+| GET | `/admin/overview`, `/admin/payments` | Administrator |
+| POST | `/payments/webhook` | Stripe signature |
 
-To populate an assignment demo database, first check that MONGODB_DB points to the intended database. Run `npm run seed` from the API repository. This creates indexes and inserts missing fictional profiles in the specialists collection. Repeated runs preserve existing records. No seed runs automatically on deployment.
+## 🚀 Build for Production
 
-## Tests and build
+```bash
+npm run typecheck
+npm test
+npm run build
+npm start
+```
 
-Run `npm test` for HTTP tests. For the optional MongoDB lifecycle and concurrent booking tests, set MONGODB_TEST_URI to a single-node loopback MongoDB replica set such as mongodb://127.0.0.1:27017 before running tests. The test creates and drops a temporary, randomly named database. It refuses remote hosts.
+For the database integration tests, set `MONGODB_TEST_URI` to a single-node local replica set such as `mongodb://127.0.0.1:27017` before running `npm test`. These tests create and remove randomly named test databases. They skip when the variable is absent.
 
-Run `npm run typecheck`, `npm run build` and `npm start` to check types, compile and serve the compiled API. Vercel uses the Express export from src/index.ts.
+On Vercel, configure the backend variables, set `CLIENT_ORIGIN=https://web-caresync.vercel.app` and register the [Stripe webhook](STRIPE.md). Check the readiness endpoint after deployment.
 
-## Authentication
+## 🔗 Project Repositories
 
-Set BETTER_AUTH_SECRET to a random value of at least 32 characters. Use the same secret for instances sharing a database because the JWT plugin stores encrypted signing keys there. CLIENT_ORIGIN is the frontend URL. The frontend proxies /api/auth/* to Express so Better Auth cookies stay on the frontend host.
+- [Frontend – Next.js](https://github.com/Robiaul-Aual-Masum1313/web-CareSync)
+- [Backend – Express and MongoDB](https://github.com/Robiaul-Aual-Masum1313/api-CareSync)
 
-For Google OAuth, set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET on the backend and register both callback URLs.
+## 👨‍💻 Project Information
 
-- http://localhost:3000/api/auth/callback/google
-- https://web-caresync.vercel.app/api/auth/callback/google
-
-Patients and operators can register with email and password. A new Google account starts as a patient. To seed the reserved assignment administrator, provide ADMIN_PASSWORD in the local environment and run `npm run seed:admin`. The seed leaves existing accounts unchanged.
-
-Use the Better Auth session to request a short-lived JWT at /api/auth/token. Send it as a Bearer token to protected endpoints. The API verifies the signature with Better Auth, checks the session is still active, and reads the current role from MongoDB.
-
-## Profile photos
-
-Set IMGBB_API_KEY only in the backend environment. POST /api/profile/avatar accepts a raw JPEG, PNG or WebP body with a Bearer token, up to 3 MiB and 25 megapixels. The API strips metadata and uploads a WebP to ImgBB. Photos are accessible by URL. Better Auth stores the URL in user.image. Replacing an avatar does not delete the old hosted file.
-
-## Deployment checklist
-
-1. Use a separate Atlas database for development. Booking transactions require a replica set. Set MONGODB_URI, MONGODB_DB, CLIENT_ORIGIN and BETTER_AUTH_SECRET before launching the API.
-2. For a new demo database, use npm run seed and set ADMIN_PASSWORD privately before npm run seed:admin. Never put working passwords or provider keys in the example file.
-3. Configure Google OAuth, IMGBB_API_KEY, GEMINI_API_KEY and the [Stripe sandbox keys and webhook](STRIPE.md). Enable the two Stripe events on the deployed API endpoint.
-4. Run the [web client](https://github.com/Robiaul-Aual-Masum1313/web-CareSync) with NEXT_PUBLIC_API_URL pointing to this API. For production use https://api-caresync.vercel.app and the matching frontend CLIENT_ORIGIN.
-5. Check [readiness](https://api-caresync.vercel.app/api/ready), sign in and refresh each role dashboard. See [test results and limitations](AUDIT.md).
+- **Developer** — [@Robiaul-Aual-Masum1313](https://github.com/Robiaul-Aual-Masum1313)
+- **Project** — CareSync REST API
+- **Locale** — Bangladesh · Asia/Dhaka · BDT
