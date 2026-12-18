@@ -1,3 +1,4 @@
+import { questions, answer } from "./assistant.js";
 import assert from "node:assert/strict";
 import { once } from "node:events";
 import test from "node:test";
@@ -24,6 +25,7 @@ test("health, homepage directory ordering and missing routes", async (t) => {
     if (index) assert.ok(doctor.rating <= specialists[index - 1].rating);
   }
   assert.equal((await fetch(url + "/api/profile/avatar", { method: "POST" })).status, 401);
+  assert.equal((await fetch(url + "/api/patient/assistant", { method: "POST" })).status, 401);
   const ready = await fetch(url + "/api/ready");
   assert.equal(ready.status, 503);
   assert.equal((await ready.json()).database, "unconfigured");
@@ -124,4 +126,23 @@ test("admin account actions accept only supported roles and boolean suspension",
   assert.deepEqual(accountChange({ suspended: false }), { suspended: false });
   assert.equal(accountChange({ suspended: "yes" }), null);
   assert.equal(accountChange({ role: "owner" }), null);
+});
+
+test("assistant limits context and blocks common contact details", () => {
+  assert.deepEqual(questions(["  Find a dermatologist  "]), ["Find a dermatologist"]);
+  for (const invalid of [[], [null], ["  "], ["x".repeat(601)], Array(5).fill("query"),
+    ["me@example.com"], ["+880 1234 567890"], ["https://example.com"]]) {
+    assert.equal(questions(invalid), null);
+  }
+});
+
+test("assistant accepts only listed departments and fixed responses", () => {
+  const departments = ["Dermatology"];
+  assert.equal(answer("search", "Dermatology", departments).department, "Dermatology");
+  for (const intent of ["search", "unknown", "outside", "emergency"]) {
+    const result = answer(intent, "invented", departments);
+    assert.equal(result.department, "");
+    assert.ok(!result.text.includes("invented"));
+  }
+  assert.match(answer("emergency", "", []).text, /emergency services/);
 });
