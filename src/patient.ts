@@ -1,3 +1,4 @@
+import { invoice, type InvoicePayment, type InvoiceVisit } from "./invoice.js";
 import { Router } from "express";
 import { ObjectId } from "mongodb";
 import { database } from "./db/client.js";
@@ -76,13 +77,21 @@ patient.get("/payments", async (_req, res) => {
 
 patient.get("/payments/:id/receipt", async (req, res) => {
   if (!ObjectId.isValid(req.params.id)) return res.sendStatus(404);
-  const payment = await (await database()).collection("payments").findOne({
-    _id: new ObjectId(req.params.id), patientId: new ObjectId(res.locals.user.id), status: "Paid",
+  const db = await database();
+  const patientId = new ObjectId(res.locals.user.id);
+  const payment = await db.collection<InvoicePayment>("payments").findOne({
+    _id: new ObjectId(req.params.id), patientId, status: "Paid",
   });
-  if (!payment) return res.status(404).json({ error: "Receipt unavailable." });
-  res.attachment("CareSync-" + payment._id.toHexString() + ".txt").type("text/plain").send([
-    "CareSync payment receipt", "Status: Paid", "Transaction: " + payment.transactionId,
-    "Appointment: " + payment.appointmentId, "Date: " + new Date(payment.createdAt).toISOString(),
-    "Total: " + payment.currency + " " + payment.amount,
-  ].join("\n"));
+  if (!payment) return res.status(404).json({ error: "Invoice unavailable." });
+  const visit = await db.collection<InvoiceVisit>("appointments").findOne({
+    _id: payment.appointmentId, patientId, paymentStatus: "Paid",
+  }, { projection: { doctorId: 1, doctorRegistration: 1, doctorName: 1, specialty: 1,
+    clinic: 1, city: 1, mode: 1, start: 1, end: 1, demo: 1 } });
+  if (!visit) return res.status(404).json({ error: "Invoice unavailable." });
+  if (!visit.demo && !visit.doctorRegistration) {
+    const profile = await db.collection("specialists").findOne({ _id: visit.doctorId }, { projection: { registration: 1 } });
+    visit.doctorRegistration = profile?.registration;
+  }
+  const pdf = await invoice(payment, visit, res.locals.user.name);
+  res.attachment("CareSync-" + payment._id + ".pdf").type("application/pdf").send(pdf);
 });

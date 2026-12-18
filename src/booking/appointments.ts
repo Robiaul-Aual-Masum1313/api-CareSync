@@ -107,6 +107,6 @@ appointments.patch("/:id/rating", async (req, res) => {
     { $match: { doctorId: visit.doctorId, status: "Completed" } },
     { $group: { _id: null, average: { $avg: "$rating" } } },
   ]).toArray();
-  await db.collection("specialists").findOneAndUpdate({ _id: visit.doctorId }, { $set: { rating: Math.round(summary.average * 10) / 10 } });
+  await db.collection("specialists").updateOne({ _id: visit.doctorId }, { $set: { rating: Math.round(summary.average * 10) / 10 } });
   res.json({ rating });
 });

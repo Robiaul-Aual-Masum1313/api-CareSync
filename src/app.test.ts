@@ -152,3 +152,20 @@ test("directory fallback only returns departments from the active catalog", () =
   assert.equal(directorySearch("heart specialist", ["Dermatology"]).department, "");
   assert.equal(directorySearch("how to book", []).intent, "booking");
 });
+
+test("invoices render mixed Bengali and English names as a PDF", async () => {
+  const { invoice } = await import("./invoice.js");
+  const { ObjectId } = await import("mongodb");
+  const patientId = new ObjectId();
+  const pdf = await invoice({
+    _id: new ObjectId(), appointmentId: new ObjectId(), patientId, amount: 800,
+    createdAt: new Date(), transactionId: "pi_fixture", status: "Paid", currency: "BDT",
+  }, {
+    patientId, doctorId: new ObjectId(), doctorName: "Test", doctorRegistration: "TEST-123",
+    specialty: "Example", clinic: "Sample", city: "Dhaka", mode: "online",
+    start: new Date(), end: new Date(Date.now() + 1800000),
+  }, "মাসুম Ahmed");
+  assert.equal(pdf.subarray(0, 5).toString(), "%PDF-");
+  assert.equal(pdf.toString("latin1").match(/\/Type \/Page\b/g)?.length, 1);
+  assert.ok(pdf.toString("latin1").includes("%%EOF"));
+});
