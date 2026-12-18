@@ -2,6 +2,12 @@
 
 Express 5 and TypeScript API for the [CareSync frontend](https://web-caresync.vercel.app/). The [deployed API](https://api-caresync.vercel.app/api/health) runs on Vercel.
 
+## Features and review access
+
+The API supports verified specialist searches, slot collision checks, patient bookings, operator analytics, admin review, [Stripe sandbox payments](STRIPE.md) and private PDF invoices. Set GEMINI_API_KEY for fictional directory questions. GEMINI_MODEL defaults to gemini-3.1-flash-lite. Keyword search remains available when Gemini cannot respond.
+
+Create test patients and operators through the [registration page](https://web-caresync.vercel.app/register). Use fictional information. The administrator account is admin@caresync.com. Its password is shared privately.
+
 ## Local development
 
 Use Node.js 24 and npm. Run these commands in PowerShell from the API repository.
@@ -26,7 +32,7 @@ To populate an assignment demo database, first check that MONGODB_DB points to t
 
 ## Tests and build
 
-Run `npm test` for HTTP tests. For the optional MongoDB lifecycle test, set MONGODB_TEST_URI to a loopback MongoDB server such as mongodb://127.0.0.1:27017 before running tests. The test creates and drops a temporary, randomly named database. It refuses remote hosts.
+Run `npm test` for HTTP tests. For the optional MongoDB lifecycle and concurrent booking tests, set MONGODB_TEST_URI to a single-node loopback MongoDB replica set such as mongodb://127.0.0.1:27017 before running tests. The test creates and drops a temporary, randomly named database. It refuses remote hosts.
 
 Run `npm run typecheck`, `npm run build` and `npm start` to check types, compile and serve the compiled API. Vercel uses the Express export from src/index.ts.
 
