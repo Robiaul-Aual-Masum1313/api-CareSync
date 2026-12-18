@@ -12,8 +12,8 @@ The API supports verified specialist searches, slot collision checks, patient bo
 
 | Role | Email | Starting point |
 | --- | --- | --- |
-| Patient | caresync-patient-847c3f65@example.com | [Bookings](https://web-caresync.vercel.app/dashboard/patient?tab=appointments) |
-| Doctor / operator | caresync-operator-57e2005f@example.com | [Practice profile](https://web-caresync.vercel.app/dashboard/operator?tab=profile) |
+| Patient | patient@caresync.com | [Bookings](https://web-caresync.vercel.app/dashboard/patient?tab=appointments) |
+| Doctor / operator | doctor@caresync.com | [Practice profile](https://web-caresync.vercel.app/dashboard/operator?tab=profile) |
 | Administrator | admin@caresync.com | [Applications](https://web-caresync.vercel.app/dashboard/admin?tab=doctors) |
 
 The reviewer operator starts without an approved profile. Submit fictional credentials and a sample certificate for review. Approval publishes the profile and switches the directory from demo listings to approved operators. Add future slots before testing a booking. The [registration page](https://web-caresync.vercel.app/register) also supports separate patient and operator accounts.
