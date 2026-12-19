@@ -1,6 +1,5 @@
 import { HttpError } from "../../errors/http-error.js";
-import { database } from "../../../db/client.js";
-import { configured } from "../../../db/client.js";
+import { configured, database } from "../../../db/client.js";
 import { loadDirectory, preview, type Specialist } from "./doctor.repository.js";
 import { schedule } from "./doctor.schedule.js";
 import type { parseSearch } from "./doctor.validation.js";

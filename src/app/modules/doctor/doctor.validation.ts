@@ -1,5 +1,6 @@
 import type { Filter, Sort } from "mongodb";
 import type { Specialist } from "./doctor.repository.js";
+
 const orders: Record<string, Sort> = {
   rating: { rating: -1, name: 1, _id: 1 },
   lowest: { fee: 1, _id: 1 },

@@ -1,9 +1,10 @@
+import type { SessionUser } from "../interfaces/http.js";
 import type { RequestHandler } from "express";
 import { ObjectId } from "mongodb";
 import { database } from "../../db/client.js";
 import { getAuth } from "../modules/auth/auth.service.js";
 
-export function requireUser(...roles: string[]): RequestHandler {
+export function requireUser(...roles: SessionUser["role"][]): RequestHandler {
   return async (req, res, next) => {
     const token = req.headers.authorization?.match(/^Bearer (\S+)$/)?.[1];
     const result = token && await (await getAuth()).api.verifyJWT({ body: { token } });

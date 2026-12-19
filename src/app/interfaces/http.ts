@@ -1,4 +1,4 @@
-import type { RequestHandler } from "express";
+import type { Request, RequestHandler } from "express";
 
 export type SessionUser = {
   id: string;
@@ -8,4 +8,7 @@ export type SessionUser = {
   image?: string | null;
 };
 
-export type Handler = RequestHandler<Record<string, string>, unknown, Record<string, unknown>>;
+export type PublicHandler = RequestHandler<Record<string, string>, unknown, Record<string, unknown>>;
+export type Handler = RequestHandler<
+  Record<string, string>, unknown, Record<string, unknown>, Request["query"], { user: SessionUser }
+>;

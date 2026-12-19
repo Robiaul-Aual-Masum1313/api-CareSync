@@ -3,7 +3,7 @@ import { database } from "../../../db/client.js";
 import { MongoServerError, ObjectId, type Db } from "mongodb";
 import { closeCheckout } from "../payment/payment.service.js";
 import { schedule } from "../doctor/doctor.schedule.js";
-import type { bookingInput } from "./appointment.validation.js";
+import type { BookingInput } from "./appointment.interface.js";
 
 let ready: Promise<unknown> | undefined;
 async function records(db: Db) {
@@ -24,7 +24,7 @@ export async function list(userId: string) {
   return { items };
 }
 
-export async function book(userId: string, input: NonNullable<ReturnType<typeof bookingInput>>) {
+export async function book(userId: string, input: BookingInput) {
   const db = await database();
   const collection = await records(db);
   const result = await schedule(db, input.doctorId);
