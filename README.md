@@ -30,6 +30,51 @@ CareSync's REST API connects the specialist directory, appointment calendar and 
 | Development and testing | tsx, Node.js test runner |
 | Hosting | Vercel |
 
+## 🧩 Backend Architecture
+
+The API uses a feature-based modular pattern. [src/index.ts](src/index.ts) starts the local server and exports the Express app for Vercel. [src/app.ts](src/app.ts) sets up the app, registers the routes and installs error handling.
+
+```text
+src/
+├── index.ts
+├── app.ts
+├── app/
+│   ├── config/          Shared origin and authentication settings
+│   ├── errors/          Client-safe HTTP errors
+│   ├── interfaces/      Typed request handlers and session identity
+│   ├── middlewares/     JWT checks, role checks, cache policy and error handling
+│   ├── routes/          API registration and request parsing
+│   └── modules/
+│       ├── appointment/
+│       │   ├── appointment.route.ts
+│       │   ├── appointment.controller.ts
+│       │   ├── appointment.service.ts
+│       │   ├── appointment.validation.ts
+│       │   └── appointment.interface.ts
+│       └── ...          Other features use the layers they need
+├── db/                  MongoDB connection and seed scripts
+└── tests/               Unit and HTTP integration tests
+```
+
+### How an appointment is booked
+
+1. The [route registry](src/app/routes/index.ts) checks the patient session for requests under `/api/appointments`.
+2. The [appointment router](src/app/modules/appointment/appointment.route.ts) maps `POST /` to the booking controller.
+3. The [controller](src/app/modules/appointment/appointment.controller.ts) validates the input and passes the authenticated patient ID to the service.
+4. The [service](src/app/modules/appointment/appointment.service.ts) checks the schedule, reads the stored fee and reserves the slot. MongoDB enforces uniqueness if two patients submit at once.
+5. The controller returns HTTP 201 for a new booking. The shared error handler returns HTTP 409 if the slot is taken.
+
+### Feature modules
+
+| Area | Modules |
+| --- | --- |
+| Accounts and profiles | auth, avatar, patient, operator |
+| Finding care | doctor, department, assistant |
+| Consultations | slot, appointment, visit |
+| Payments and operations | payment, analytics, admin, support |
+
+Services accept data rather than Express request or response objects. Keep the Better Auth handler, avatar upload and signed Stripe webhook ahead of the global JSON parser. The webhook needs the original bytes to verify its signature.
+
 ## 📦 Installation Instructions
 
 Use Node.js 24, npm, Git and MongoDB Atlas or a local MongoDB replica set. Booking and payment transactions require replica-set support.
