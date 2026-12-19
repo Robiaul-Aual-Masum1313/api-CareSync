@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { demoSchedule } from "./schedule.js";
-import { bookingInput } from "./appointments.js";
+import { demoSchedule } from "../app/modules/doctor/doctor.schedule.js";
+import { bookingInput } from "../app/modules/appointment/appointment.validation.js";
 
 test("Dhaka schedule rolls across year boundaries and omits past slots", () => {
   const slots = demoSchedule(800, new Date("2026-12-31T13:00:00Z"));
@@ -20,8 +20,8 @@ test("booking input excludes client-provided identity, fees and payment status",
   }
 });
 
-import { parseSlot } from "../operator/slots.js";
-import { visitChange } from "../operator/visits.js";
+import { parseSlot } from "../app/modules/slot/slot.validation.js";
+import { visitChange } from "../app/modules/visit/visit.validation.js";
 
 test("operator slots validate Dhaka calendar times and reject invalid dates", () => {
   const input = { date: "2030-02-28", from: "09:00", to: "09:30", mode: "online", fee: 500 };

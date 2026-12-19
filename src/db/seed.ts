@@ -1,7 +1,7 @@
 import "dotenv/config";
 import { database, disconnect } from "./client.js";
-import { samples } from "../directory/samples.js";
-import type { Specialist } from "../directory/repository.js";
+import { samples } from "../app/modules/doctor/samples.js";
+import type { Specialist } from "../app/modules/doctor/doctor.repository.js";
 
 try {
   const db = await database();

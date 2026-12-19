@@ -1,5 +1,6 @@
 import "dotenv/config";
-import { adminEmail, createAuth } from "../auth/accounts.js";
+import { adminEmail } from "../app/config/env.js";
+import { createAuth } from "../app/modules/auth/auth.service.js";
 import { database, disconnect } from "./client.js";
 
 try {

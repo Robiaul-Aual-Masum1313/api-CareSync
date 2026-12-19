@@ -3,7 +3,7 @@ import { once } from "node:events";
 import test from "node:test";
 import app from "./app.js";
 import { database, disconnect } from "./db/client.js";
-import { samples } from "./directory/samples.js";
+import { samples } from "./app/modules/doctor/samples.js";
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 

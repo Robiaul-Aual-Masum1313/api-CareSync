@@ -4,7 +4,8 @@ import test from "node:test";
 import { ObjectId, type Db } from "mongodb";
 import Stripe from "stripe";
 import app from "../app.js";
-import { reconcile, validPayment } from "./payments.js";
+import { reconcile } from "../app/modules/payment/payment.service.js";
+import { validPayment } from "../app/modules/payment/payment.validation.js";
 
 const session = {
   id: "cs_test_sample", mode: "payment", payment_status: "paid", status: "complete",
