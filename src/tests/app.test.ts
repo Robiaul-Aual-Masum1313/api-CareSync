@@ -1,9 +1,9 @@
-import { questions } from "./app/modules/assistant/assistant.validation.js";
-import { answer, directorySearch } from "./app/modules/assistant/assistant.service.js";
+import { questions } from "../app/modules/assistant/assistant.validation.js";
+import { answer, directorySearch } from "../app/modules/assistant/assistant.service.js";
 import assert from "node:assert/strict";
 import { once } from "node:events";
 import test from "node:test";
-import app from "./app.js";
+import app from "../app.js";
 
 test("health, homepage directory ordering and missing routes", async (t) => {
   delete process.env.MONGODB_URI;
@@ -53,7 +53,7 @@ test("protected routes reject missing bearer credentials before accessing MongoD
     assert.equal((await fetch(url + "/api/" + path)).status, 401, path);
   }
 });
-import { prepareAvatar, uploadAvatar } from "./app/modules/avatar/avatar.service.js";
+import { prepareAvatar, uploadAvatar } from "../app/modules/avatar/avatar.service.js";
 import sharp from "sharp";
 
 test("avatar validation checks the actual image and strips metadata", async () => {
@@ -83,8 +83,8 @@ test("only the public ImgBB image URL is returned", async () => {
     Response.json({ success: true, data: { url: "https://other.example/photo" } })));
 });
 
-import { parseSearch } from "./app/modules/doctor/doctor.validation.js";
-import { ticketFields } from "./app/modules/support/support.validation.js";
+import { parseSearch } from "../app/modules/doctor/doctor.validation.js";
+import { ticketFields } from "../app/modules/support/support.validation.js";
 
 test("directory combines filters and treats search text literally", () => {
   const params = parseSearch({ department: "Pediatrics", location: "Dhaka", minFee: "200", maxFee: "800", q: ".*", page: "2" });
@@ -105,7 +105,7 @@ test("support tickets reject malformed data and discard extra fields", () => {
   assert.equal(ticketFields({ ...fields, message: " " }), null);
 });
 
-import { profileFields } from "./app/modules/patient/patient.validation.js";
+import { profileFields } from "../app/modules/patient/patient.validation.js";
 
 test("patient updates normalize contact fields and exclude identity and roles", () => {
   const fields = { name: " Demo ", phone: "+880 1700-000000", bio: " Hello " };
@@ -116,7 +116,7 @@ test("patient updates normalize contact fields and exclude identity and roles", 
   }
 });
 
-import { accountChange } from "./app/modules/admin/admin.validation.js";
+import { accountChange } from "../app/modules/admin/admin.validation.js";
 
 test("admin account actions accept only supported roles and boolean suspension", () => {
   assert.deepEqual(accountChange({ role: "operator", email: "unused" }), { role: "operator" });
@@ -151,7 +151,7 @@ test("directory fallback only returns departments from the active catalog", () =
 });
 
 test("invoices render mixed Bengali and English names as a PDF", async () => {
-  const { invoice } = await import("./app/modules/payment/payment.invoice.js");
+  const { invoice } = await import("../app/modules/payment/payment.invoice.js");
   const { ObjectId } = await import("mongodb");
   const patientId = new ObjectId();
   const pdf = await invoice({

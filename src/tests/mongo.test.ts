@@ -1,11 +1,13 @@
 import assert from "node:assert/strict";
 import { once } from "node:events";
 import test from "node:test";
-import app from "./app.js";
-import { database, disconnect } from "./db/client.js";
-import { samples } from "./app/modules/doctor/samples.js";
+import app from "../app.js";
+import { database, disconnect } from "../db/client.js";
+import { samples } from "../app/modules/doctor/samples.js";
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
+import sharp from "sharp";
+import Stripe from "stripe";
 
 const uri = process.env.MONGODB_TEST_URI;
 test("isolated MongoDB directory lifecycle", { skip: !uri }, async t => {
@@ -72,9 +74,11 @@ test("role boundaries, competing reservations, cancellations and operator revenu
       method: "POST", headers: { origin, "Content-Type": "application/json" },
       body: JSON.stringify({ role, name: "Example User", email, password: "Test" + randomUUID() }),
     });
+    assert.equal(response.status, 200);
     const cookie = response.headers.getSetCookie().map(c => c.split(";")[0]).join("; ");
     const { token } = await (await fetch(base + "auth/token", { headers: { cookie, origin } })).json();
     const account = await db.collection("user").findOne({ email });
+    assert.ok(account && token);
     return { id: account._id, call: (path: string, method = "GET", body?: object) => fetch(base + path, {
       method, headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
       body: JSON.stringify(body),
@@ -85,9 +89,45 @@ test("role boundaries, competing reservations, cancellations and operator revenu
   assert.equal((await patients[0].call("admin/users")).status, 403);
   assert.equal((await doctor.call("appointments")).status, 403);
   assert.equal((await patients[0].call("slots")).status, 403);
-  await db.collection("specialists").insertOne({
-    ...samples[0], _id: doctor.id, operatorId: doctor.id, verified: true, active: true,
-    conditions: "Example condition", registration: "TEST-14",
+  const admin = await signup("patient");
+  // Only the isolated fixture database receives the elevated role.
+  await db.collection("user").updateOne({ _id: admin.id }, { $set: { role: "admin" } });
+  await t.test("credential review and department management", async () => {
+    const update = (action: string, name: string) => admin.call("admin/departments", "POST", { action, name });
+    assert.equal((await update("add", "Example")).status, 200);
+    assert.equal((await update("remove", "Example")).status, 200);
+    const image = await sharp({ create: { width: 32, height: 32, channels: 3, background: "#006655" } }).png().toBuffer();
+    const submission = await doctor.call("operator/profile", "PUT", {
+      ...samples[0], qualifications: "Test", bio: "Test", credential: image.toString("base64"),
+      conditions: "Example condition", registration: "TEST-14",
+    });
+    assert.equal(submission.status, 200);
+    const path = "admin/doctors/" + doctor.id;
+    const pending = (await (await admin.call("admin/doctors")).json()).items[0];
+    assert.equal(pending.reviewStatus, "Pending");
+    assert.equal(pending.credential, undefined);
+    assert.equal((await patients[0].call(path + "/credential")).status, 403);
+    assert.ok((await (await admin.call(path + "/credential")).json()).image);
+    assert.equal((await fetch(base + "doctors/" + doctor.id)).status, 404);
+    assert.equal((await admin.call(path, "PATCH", { action: "approve", updatedAt: pending.updatedAt })).status, 200);
+    const profile = await (await fetch(base + "doctors/" + doctor.id)).json();
+    assert.equal(profile.doctor.credential, undefined);
+    assert.equal(profile.doctor._id, String(doctor.id));
+  });
+  await t.test("patient preferences, assistant safety and support tickets", async () => {
+    const { call } = patients[0];
+    const saved = "patient/saved/" + doctor.id;
+    assert.equal((await call(saved, "PUT")).status, 200);
+    assert.equal((await (await call("patient")).json()).specialists.length, 1);
+    assert.equal((await call(saved, "DELETE")).status, 200);
+    assert.equal((await (await call("patient")).json()).specialists.length, 0);
+    const reply = await call("patient/assistant", "POST", { questions: ["Fictional emergency"], demo: true });
+    assert.equal((await reply.json()).emergency, true);
+    const ticket = await call("support", "POST", {
+      name: "Sample", email: "test@example.com", subject: "Test", message: "Test support",
+    });
+    assert.equal(ticket.status, 201);
+    assert.match((await ticket.json()).reference, /^CS-/);
   });
   assert.equal((await (await fetch(base + "doctors?q=example%20condition")).json()).total, 1);
   const date = new Date(Date.now() + 172800000).toISOString().slice(0, 10);
@@ -110,7 +150,33 @@ test("role boundaries, competing reservations, cancellations and operator revenu
   assert.equal((await other.call("appointments/" + id + "/cancel", "PATCH")).status, 409);
   assert.equal((await owner.call("appointments/" + id + "/cancel", "PATCH")).status, 200);
   assert.equal((await other.call("appointments", "POST", input)).status, 201);
-  await visits.updateOne({ occupied: true }, { $set: { paymentStatus: "Paid", status: "Confirmed" } });
+  await t.test("signed Stripe delivery confirms the booking once, even on retry", async () => {
+    const booking = await visits.findOne({ occupied: true });
+    assert.ok(booking);
+    const stripe = new Stripe(process.env.STRIPE_SECRET_KEY = "sk_test_fixture");
+    const secret = process.env.STRIPE_WEBHOOK_SECRET = "whsec_fixture";
+    const sessionId = "cs_test_" + randomUUID();
+    await visits.updateOne({ _id: booking._id }, { $set: { stripeSession: sessionId } });
+    const payload = JSON.stringify({
+      type: "checkout.session.completed",
+      data: { object: {
+        id: sessionId, metadata: { appointment: String(booking._id), app: "caresync" },
+        mode: "payment", payment_status: "paid", payment_intent: "pi_test",
+        currency: "bdt", amount_total: 80000, status: "complete", livemode: false,
+      } },
+    });
+    const signature = stripe.webhooks.generateTestHeaderString({ payload, secret });
+    const deliver = () => fetch(base + "payments/webhook", {
+      method: "POST", headers: { "Content-Type": "application/json", "Stripe-Signature": signature }, body: payload,
+    });
+    const responses = await Promise.all([deliver(), deliver()]);
+    assert.deepEqual(responses.map(r => r.status), [200, 200]);
+    assert.equal(await db.collection("payments").countDocuments({ appointmentId: booking._id }), 1);
+    assert.equal((await visits.findOne({ _id: booking._id }))?.status, "Confirmed");
+    const checkout = "appointments/" + booking._id + "/checkout";
+    assert.equal((await owner.call(checkout, "POST", { verify: true })).status, 404);
+    assert.deepEqual(await (await other.call(checkout, "POST", { verify: true })).json(), { paid: true });
+  });
   assert.equal((await owner.call("appointments", "POST", input)).status, 409);
   const stats = await (await doctor.call("analytics/operator")).json();
   assert.equal(stats.totalRevenue, 800);
@@ -128,4 +194,22 @@ test("role boundaries, competing reservations, cancellations and operator revenu
   const final = await (await doctor.call("analytics/operator")).json();
   assert.equal(final.averageRating, 4);
   assert.equal(final.completed, 1);
+  await t.test("payment history, invoice ownership and platform analytics", async () => {
+    const receipt = "patient/payments/" + active._id + "/receipt";
+    assert.equal((await owner.call(receipt)).status, 404);
+    const pdf = await other.call(receipt);
+    assert.equal(pdf.headers.get("content-type"), "application/pdf");
+    assert.equal(Buffer.from(await pdf.arrayBuffer()).subarray(0, 5).toString(), "%PDF-");
+    assert.equal((await (await other.call("patient/payments")).json()).items.length, 1);
+    assert.equal((await (await admin.call("admin/overview")).json()).revenue, 800);
+    assert.equal((await (await admin.call("admin/payments")).json()).total, 1);
+  });
+  await t.test("suspension invalidates the session and hides the listing", async () => {
+    const path = "admin/users/" + doctor.id;
+    assert.equal((await admin.call(path, "PATCH", { suspended: true })).status, 200);
+    assert.equal((await doctor.call("operator/profile")).status, 401);
+    assert.equal((await fetch(base + "doctors/" + doctor.id)).status, 404);
+    assert.equal((await admin.call(path, "PATCH", { suspended: false })).status, 200);
+    assert.equal((await fetch(base + "doctors/" + doctor.id)).status, 200);
+  });
 });
